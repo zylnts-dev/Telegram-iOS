@@ -12,12 +12,13 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
+          repository: TelegramMessenger/Telegram-iOS
           ref: 4334a025cfdfcbf10ed5d98d5f07914797e7c19f
           submodules: recursive
           fetch-depth: 0
-
+          
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
