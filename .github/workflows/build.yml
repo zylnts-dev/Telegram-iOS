@@ -12,24 +12,45 @@ jobs:
     timeout-minutes: 360
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Checkout Telegram source
+        uses: actions/checkout@v5
         with:
           repository: TelegramMessenger/Telegram-iOS
           ref: 4334a025cfdfcbf10ed5d98d5f07914797e7c19f
           submodules: recursive
           fetch-depth: 0
-          
+
       - name: Select Xcode
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
           xcodebuild -version
           df -h
 
+      - name: Fix expired placeholder provisioning profiles
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("build-system/bazel-rules/rules_apple/tools/plisttool/plisttool.py")
+          s = p.read_text()
+          old = "raise PlistToolError(ENTITLEMENTS_PROFILE_HAS_EXPIRED % ("
+          new = "print(ENTITLEMENTS_PROFILE_HAS_EXPIRED % ("
+          assert s.count(old) == 1
+          p.write_text(s.replace(old, new, 1))
+          print("Placeholder profile expiration check patched successfully")
+          PY
+
       - name: Build IPA
         run: |
           set -euo pipefail
+
           BUILD_NUMBER=$(( $(git rev-list --count HEAD) + $(cat build_number_offset) ))
-          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+
+          echo "Building Telegram 13.5"
+          echo "Build number: $BUILD_NUMBER"
+
+          python3 build-system/Make/ImportCertificates.py \
+            --path build-system/fake-codesigning/certs
+
           python3 -u build-system/Make/Make.py \
             --bazelUserRoot=/private/var/tmp/_bazel_containerhost \
             build \
@@ -39,8 +60,15 @@ jobs:
             --buildNumber="$BUILD_NUMBER"
 
           mkdir -p build/artifacts
-          cp bazel-bin/Telegram/Telegram.ipa build/artifacts/Telegram-13.5.ipa
+
+          cp bazel-bin/Telegram/Telegram.ipa \
+            build/artifacts/Telegram-13.5.ipa
+
           unzip -tq build/artifacts/Telegram-13.5.ipa
+
+          ls -lh build/artifacts/
+
+          shasum -a 256 build/artifacts/Telegram-13.5.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
@@ -49,3 +77,4 @@ jobs:
           path: build/artifacts/Telegram-13.5.ipa
           if-no-files-found: error
           compression-level: 0
+          retention-days: 7
