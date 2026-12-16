@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: depot-macos-27
     timeout-minutes: 360
 
     steps:
